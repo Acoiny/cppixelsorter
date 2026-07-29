@@ -14,7 +14,7 @@ RUN_ARGS := -g -v 4k.jpg
 BINARY_DEBUG := debug_$(BINARY)
 
 # flags only for debugging
-DEBUG_FLAGS = -g3 -O0 -ggdb
+DEBUG_FLAGS = -g3 -O0 -ggdb -fsanitize=address
 
 # flags only for release
 RELEASE_FLAGS := -O3
