@@ -23,7 +23,8 @@ create-apprun() {
 # so it finds all dependencies
 export LD_LIBRARY_PATH=$APPDIR/usr/lib
 
-exec $APPDIR/usr/bin/cppixelsorter "$@"
+cd $APPDIR/usr/bin
+./cppixelsorter "$@"
 EOF
 
 chmod +x ./AppDir/AppRun

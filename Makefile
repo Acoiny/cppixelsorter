@@ -58,6 +58,7 @@ release: CFLAGS += $(RELEASE_FLAGS)
 debug: $(BINARY_DEBUG)
 debug: CFLAGS += $(DEBUG_FLAGS)
 debug: STATIC_LIBS = sui/debug_libsui.a
+run: STATIC_LIBS = sui/debug_libsui.a
 
 embeds:
 	xxd -i assets/icon.png > src/embed_data.cpp
