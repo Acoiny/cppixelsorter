@@ -270,8 +270,8 @@ Gui::~Gui()
   // UnloadImage();
   m_uiManager.reset();
 
-  SDL_Quit();
   TTF_Quit();
+  SDL_Quit();
 
   m_thread.request_stop();
   m_thread_data.cv.notify_one();
