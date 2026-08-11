@@ -4,11 +4,10 @@
 #include <sui/Colors.hpp>
 #include <sui/UiManager.hpp>
 #include <sui/basic/checkbox.hpp>
-#include <sui/basic/textBox.hpp>
 #include <sui/basic/textButton.hpp>
+#include <sui/basic/textlabel.hpp>
 #include <sui/basicTextureRect.hpp>
-#include <sui/container/hbox.hpp>
-#include <sui/container/vbox.hpp>
+#include <sui/container/box.hpp>
 #include <sui/dropdown.hpp>
 #include <sui/logger.hpp>
 #include <sui/slider.hpp>
@@ -16,6 +15,7 @@
 #include "imageData.hpp"
 #include "sortTask.hpp"
 #include "stb_image.h"
+#include "sui/layouting.hpp"
 #include "timer.hpp"
 #include <sui/zoomableTextureRect.hpp>
 
@@ -75,27 +75,34 @@ Gui::Gui(int width, int height, const std::string &title)
   };
 
   // TODO: properly construct elements!
-  auto hb = m_uiManager->addElement<sui::HBox>();
+  auto hb = m_uiManager->addElement<sui::Box>();
+  hb->SetSize(sui::Sizemode_t::STRETCH, sui::Sizemode_t::STRETCH);
   {
-    constexpr float DEFAULT_MARGIN = 5;
-    auto vb = hb->addElement<sui::VBox>();
+    constexpr int BUTTON_HEIGHT = 25;
+
+    auto vb = hb->addElement<sui::Box>(sui::Layoutdirection::TOP_TO_BOTTOM);
+    vb->SetSize(200, sui::Sizemode_t::STRETCH);
+    vb->padding = {10, 10};
+    vb->childgap = 10;
 
     auto load_btn = vb->addElement<sui::TextButton>("Load");
+    load_btn->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
     load_btn->onLeftClick = [this]() { m_filepicker.open(); };
-    load_btn->SetMargin(DEFAULT_MARGIN);
 
     auto sort_btn = vb->addElement<sui::TextButton>("Sort");
+    sort_btn->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
     sort_btn->onLeftClick = std::bind(&Gui::ThreadedSort, this);
-    sort_btn->SetMargin(DEFAULT_MARGIN);
 
     auto save_btn = vb->addElement<sui::TextButton>("Save");
+    save_btn->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
     save_btn->onLeftClick = [this]() { m_filepicker.open(true); };
-    save_btn->SetMargin(DEFAULT_MARGIN);
 
     {
-      auto dropdown_hbox = vb->addElement<sui::HBox>();
-      auto dropdown = dropdown_hbox->addElementFrac<sui::Dropdown>(3);
-      dropdown->SetMargin(DEFAULT_MARGIN);
+      auto dropdown_hbox = vb->addElement<sui::Box>();
+      dropdown_hbox->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
+      dropdown_hbox->childgap = 10;
+      auto dropdown = dropdown_hbox->addElement<sui::Dropdown>();
+      dropdown->SetSize(75, sui::Sizemode_t::STRETCH);
       dropdown->AddOption("Up/Down").AddOption("Left/Right");
 
       dropdown->onSelectionChange = [this](auto val)
@@ -120,7 +127,7 @@ Gui::Gui(int width, int height, const std::string &title)
 
       m_dropdown = dropdown;
       auto chb = dropdown_hbox->addElement<sui::CheckBox>();
-      chb->SetMargin(DEFAULT_MARGIN);
+      chb->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
       chb->onChange = [this](bool value)
       {
         m_reverse_sorting = value;
@@ -128,42 +135,50 @@ Gui::Gui(int width, int height, const std::string &title)
           ThreadedSort();
       };
 
-      dropdown_hbox->addElement<sui::TextBox>("reverse?");
+      dropdown_hbox->addElement<sui::TextLabel>("reverse?");
     }
 
     // hue-sliders
     {
-      auto minSliderBox = vb->addElement<sui::HBox>();
+      auto minSliderBox = vb->addElement<sui::Box>();
+      minSliderBox->SetSize(sui::Sizemode_t::STRETCH, sui::Sizemode_t::FIT);
 
       // min slider elements
-      auto minSlider =
-          minSliderBox->addElementFrac<sui::Slider<int>>(3, 0, 360);
-      minSlider->SetMargin({.right = 10, .left = 10});
-      auto minSliderText = minSliderBox->addElement<sui::TextBox>("Min: 0°");
+      auto minSlider = minSliderBox->addElement<sui::Slider<int>>(0, 360);
+      minSlider->SetSize(sui::Sizemode_t::STRETCH, 10);
+      // minSlider->SetMargin({.right = 10, .left = 10});
+      auto minSliderText = minSliderBox->addElement<sui::TextLabel>("Min: 0°");
+      minSliderText->SetSize(65, sui::Sizemode_t::STRETCH);
 
       // hue texture
       {
-        auto hue_box = vb->addElement<sui::HBox>();
-        auto huebar_texture = hue_box->addElementFrac<sui::BasicTextureRect>(3);
-        huebar_texture->setKeepRatio(false).SetMargin(
-            {.top = 10, .bottom = 100});
+        auto hue_box = vb->addElement<sui::Box>();
+        hue_box->SetSize(sui::Sizemode_t::STRETCH, sui::Sizemode_t::FIT);
+        auto huebar_texture = hue_box->addElement<sui::BasicTextureRect>();
+        huebar_texture->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
+        huebar_texture->setKeepRatio(false);
+        //     .SetMargin(
+        // {.top = 10, .bottom = 100});
 
-        hue_box->addElementFrac<sui::TextBox>(1, "");
+        hue_box->addElement<sui::Box>();
 
         auto stream = SDL_IOFromConstMem(assets_huebar, assets_huebar_len);
         auto surf = SDL_LoadSurface_IO(stream, true);
 
         huebar_texture->setTexture(m_renderer, surf, SDL_SCALEMODE_LINEAR);
-        huebar_texture->SetMargin({.right = 10, .left = 10});
+        // huebar_texture->SetMargin({.right = 10, .left = 10});
       }
 
-      auto maxSliderBox = vb->addElement<sui::HBox>();
-      auto maxSlider =
-          maxSliderBox->addElementFrac<sui::Slider<int>>(3, 0, 360, 360);
-      maxSlider->SetMargin({.right = 10, .left = 10});
-      auto maxSliderText = maxSliderBox->addElement<sui::TextBox>("Max: 360°");
+      auto maxSliderBox = vb->addElement<sui::Box>();
+      maxSliderBox->SetSize(sui::Sizemode_t::STRETCH, sui::Sizemode_t::FIT);
+      auto maxSlider = maxSliderBox->addElement<sui::Slider<int>>(0, 360, 360);
+      maxSlider->SetSize(sui::Sizemode_t::STRETCH, 10);
+      // maxSlider->SetMargin({.right = 10, .left = 10});
+      auto maxSliderText =
+          maxSliderBox->addElement<sui::TextLabel>("Max: 360°");
+      maxSliderText->SetSize(65, sui::Sizemode_t::STRETCH);
 
-      std::weak_ptr<sui::TextBox> w_minSliderText = minSliderText;
+      std::weak_ptr<sui::TextLabel> w_minSliderText = minSliderText;
       std::weak_ptr<sui::Slider<int>> w_maxSlider = maxSlider;
 
       // capturing weak pointers
@@ -184,10 +199,9 @@ Gui::Gui(int width, int height, const std::string &title)
           ThreadedSort();
       }; // std::bind_front(&Gui::SliderChanged, this);
 
-      std::weak_ptr<sui::TextBox> w_maxSliderText = maxSliderText;
-      std::weak_ptr<sui::Slider<int>> w_minSlider = minSlider;
-
-      maxSlider->onValueChange = [this, w_maxSliderText, w_minSlider](int value)
+      maxSlider->onValueChange =
+          [this, w_maxSliderText = std::weak_ptr(maxSliderText),
+           w_minSlider = std::weak_ptr(minSlider)](int value)
       {
         if (auto text = w_maxSliderText.lock())
           text->setText(std::format("Max: {:>3}°", value));
@@ -206,22 +220,25 @@ Gui::Gui(int width, int height, const std::string &title)
     }
 
     // spacer
-    vb->addElementFrac<sui::TextBox>(9, "");
+    vb->addElement<sui::Box>()->SetSize(sui::Sizemode_t::STRETCH,
+                                        sui::Sizemode_t::STRETCH);
 
-    m_infoText = vb->addElementFrac<sui::TextBox>(1, "");
+    m_infoText = vb->addElement<sui::TextLabel>("");
 
     // autosorting checkbox
     {
-      auto hb = vb->addElementFrac<sui::HBox>(1);
-      auto chBox = hb->addElementFrac<sui::CheckBox>(1, false);
+      auto hb = vb->addElement<sui::Box>();
+      auto chBox = hb->addElement<sui::CheckBox>(false);
+      chBox->SetSize(BUTTON_HEIGHT, BUTTON_HEIGHT);
       chBox->onChange = [this](bool value) { m_autosort = value; };
-      chBox->SetMargin(DEFAULT_MARGIN);
+      // chBox->SetMargin(DEFAULT_MARGIN);
 
-      hb->addElementFrac<sui::TextBox>(3, "Autosort");
+      hb->addElement<sui::TextLabel>("Autosort");
     }
   }
 
-  m_texturerect = hb->addElementFrac<sui::ZoomableTextureRect>(5);
+  m_texturerect = hb->addElement<sui::ZoomableTextureRect>();
+  m_texturerect->SetSize(sui::Sizemode_t::STRETCH, sui::Sizemode_t::STRETCH);
   // "sending" a resize event to update UI layout
   {
     SDL_Event fake_event;

@@ -8,7 +8,7 @@
 #include <memory>
 #include <string>
 #include <sui/UiManager.hpp>
-#include <sui/basic/textBox.hpp>
+#include <sui/basic/textlabel.hpp>
 #include <sui/dropdown.hpp>
 #include <sui/zoomableTextureRect.hpp>
 #include <thread>
@@ -87,7 +87,7 @@ private:
   std::unique_ptr<sui::UiManager> m_uiManager;
 
   // textboxes that change frequently
-  std::shared_ptr<sui::TextBox> m_infoText;
+  std::shared_ptr<sui::TextLabel> m_infoText;
   // std::shared_ptr<sui::TextBox> m_sliderText;
 
   std::shared_ptr<sui::Dropdown> m_dropdown;
