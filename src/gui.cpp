@@ -175,21 +175,24 @@ Gui::Gui(int width, int height, const std::string &title)
 
     // camera controls
     // TODO: make it pretty(er)
-    auto tb = vb->addElement<sui::TextLabel>("Camera on ");
-    tb->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
-    auto cb = vb->addElement<sui::CheckBox>();
-    cb->SetSize(BUTTON_HEIGHT, BUTTON_HEIGHT);
-    cb->onChange = [this, weak = std::weak_ptr(tb)](bool value)
     {
-      DEBUG_Camera.is_on = value;
-      weak.lock()->setText(value ? "Camera on " : "Camera off");
-
-      // wake up thread, if needed
-      if (value)
+      auto hb = vb->addElement<sui::Box>(sui::Layoutdirection::LEFT_TO_RIGHT);
+      auto tb = hb->addElement<sui::TextLabel>("Camera on ");
+      tb->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
+      auto cb = hb->addElement<sui::CheckBox>();
+      cb->SetSize(BUTTON_HEIGHT, BUTTON_HEIGHT);
+      cb->onChange = [this, weak = std::weak_ptr(tb)](bool value)
       {
-        m_thread_data.cv.notify_one();
-      }
-    };
+        DEBUG_Camera.is_on = value;
+        weak.lock()->setText(value ? "Camera on " : "Camera off");
+
+        // wake up thread, if needed
+        if (value)
+        {
+          m_thread_data.cv.notify_one();
+        }
+      };
+    }
 
     // hue-sliders
     {
