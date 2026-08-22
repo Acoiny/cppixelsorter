@@ -14,10 +14,13 @@
 ## Features
 - [x] Add zooming functionality
 - [x] make file-picker async
+- [ ] allow camera to be displayed without sorting (extra toggle button)
+- [ ] toggle to vertically flip camera
 - [ ] sorting for other directions (after dropdown)
 - [ ] save sorting (save the "spans") of one image and apply to different image
 
 ## Crazier features
+- [x] Sort live camera feed
 - [ ] drawing on the image with the mouse :O
 
 
