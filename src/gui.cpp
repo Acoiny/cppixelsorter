@@ -436,7 +436,7 @@ void Gui::Update()
     {
       m_thread_data.state = State::IDLE;
       m_texturerect->setTexture(m_renderer, m_sorted_image.toSurface(),
-                                SDL_SCALEMODE_NEAREST, true);
+                                SDL_SCALEMODE_NEAREST, false);
     }
   }
 
