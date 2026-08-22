@@ -10,17 +10,17 @@
 
 BaseImageSorter::BaseImageSorter(SortTask &task) : m_task(task) {}
 
-void BaseImageSorter::RunTask(bool reverse)
+void BaseImageSorter::RunTask(ImageData &image, bool reverse)
 {
   switch (m_task.sort_direction)
   {
   case SORT_DIRECTION::UP_DOWN:
-    sort_vertical_ttb(m_task.image, m_task.hue_values.min,
-                      m_task.hue_values.max, reverse);
+    sort_vertical_ttb(image, m_task.hue_values.min, m_task.hue_values.max,
+                      reverse);
     break;
   case SORT_DIRECTION::LEFT_RIGHT:
-    sort_horizontal_ltr(m_task.image, m_task.hue_values.min,
-                        m_task.hue_values.max, reverse);
+    sort_horizontal_ltr(image, m_task.hue_values.min, m_task.hue_values.max,
+                        reverse);
     break;
   default:
     throw std::runtime_error("Unsupported sort option!");

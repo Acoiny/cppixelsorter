@@ -28,9 +28,6 @@ enum class SORT_DIRECTION
  */
 struct SortTask
 {
-  // reference, to the image that will be sorted
-  ImageData image;
-
   struct
   {
     int min = 0;
@@ -43,4 +40,6 @@ struct SortTask
   PIXEL_CRITERIA sort_criterion = PIXEL_CRITERIA::BRIGHTNESS;
   // basically the "path" the spans lie on
   SORT_DIRECTION sort_direction = SORT_DIRECTION::UP_DOWN;
+
+  bool is_done = true;
 };

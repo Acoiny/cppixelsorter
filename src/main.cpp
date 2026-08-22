@@ -157,15 +157,14 @@ int main(int argc, char *argv[])
   }
 
   ImageData image(infile);
-  SortTask task{.image = image,
-                .hue_values = {.min = hue_min, .max = hue_max},
+  SortTask task{.hue_values = {.min = hue_min, .max = hue_max},
                 .sort_direction = sort_direction};
   BaseImageSorter sorter(task);
 
   Timer t = Timer();
 
   // img.sort_vertical_ttb(hue_value);
-  sorter.RunTask(reverse_direction);
+  sorter.RunTask(image, reverse_direction);
 
   auto duration = t.get();
 
@@ -184,7 +183,7 @@ int main(int argc, char *argv[])
       outfile = "output" + file_ending;
     }
 
-    if (!task.image.write_to_file(outfile))
+    if (!image.write_to_file(outfile))
       throw std::runtime_error("Unable to save file!");
   }
   catch (std::runtime_error &e)
@@ -204,6 +203,7 @@ int gui_mode(const char *infile, const std::string &log_levels)
 
   // GUI
   {
+    sui::Logger::Debug("starting gui");
     Gui gui(1200, 600, "Pixelsorter");
 
     if (infile)

@@ -40,6 +40,13 @@ private:
   void SaveImage(const std::string &filename);
   void SliderChanged(int value);
 
+  /**
+   * Runs on the background thread, initilizes the camera
+   * runs the image polling loop and finally
+   * closes the camera.
+   */
+  void CameraLoop(std::stop_token token);
+
 private:
   enum class State
   {
@@ -47,14 +54,15 @@ private:
     RUNNING,
     DONE,
   };
+
   struct
   {
     State state = State::IDLE;
-    ImageData result_image;
+    std::mutex image_mutex;
 
-    std::unique_ptr<SortTask> task;
+    SortTask task;
 
-    std::mutex mutex;
+    std::mutex task_mutex;
     std::condition_variable cv;
   } m_thread_data;
 
@@ -99,6 +107,6 @@ private:
   struct
   {
     SDL_Camera *cam = nullptr;
-    bool is_on = true;
+    bool is_on = false;
   } DEBUG_Camera;
 };

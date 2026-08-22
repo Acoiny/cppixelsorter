@@ -1,6 +1,7 @@
 #include "gui.hpp"
 #include "Sorters/baseImageSorter.hpp"
 #include "filepicker.hpp"
+#include <SDL3/SDL_camera.h>
 #include <SDL3/SDL_pixels.h>
 #include <cstdint>
 #include <sui/Colors.hpp>
@@ -66,39 +67,6 @@ Gui::Gui(int width, int height, const std::string &title)
   m_isRunning = true;
 
   m_uiManager = std::make_unique<sui::UiManager>(m_renderer, "cppixelsorter");
-
-  // DEBUG camera
-  {
-    SDL_CameraID *devices;
-    int devcount = 0;
-    devices = SDL_GetCameras(&devcount);
-    if (devices == nullptr)
-    {
-      SDL_Log("Couldn't enumerate camera devices: %s", SDL_GetError());
-    }
-    else if (devcount == 0)
-    {
-      SDL_Log("Couldn't find any camera devices! Please connect a camera and "
-              "try again.");
-      SDL_free(devices);
-    }
-    else
-    {
-      SDL_CameraSpec spec = {.format = SDL_PIXELFORMAT_RGB24};
-      DEBUG_Camera.cam = SDL_OpenCamera(devices[0], &spec);
-      SDL_free(devices);
-
-      if (DEBUG_Camera.cam == nullptr)
-      {
-        sui::Logger::Error("Unable to open camera: {}", SDL_GetError());
-      }
-      else
-      {
-        sui::Logger::Debug("Camera started successfully!\n");
-      }
-      // TODO: camera allowed event probably should be handled!
-    }
-  }
 
   // setting up filepicker callback
   m_filepicker.onSelect = [this](const std::string &filename, bool saving)
@@ -310,31 +278,127 @@ Gui::Gui(int width, int height, const std::string &title)
         // run, until stop is requested
         while (!token.stop_requested())
         {
-          std::unique_lock lock(m_thread_data.mutex);
+          std::unique_lock task_lock(m_thread_data.task_mutex);
+
           // wait, until the main thread signals sorting task, or ending
-          m_thread_data.cv.wait(lock,
-                                [this, &token]()
-                                {
-                                  return m_thread_data.task != nullptr ||
-                                         token.stop_requested();
-                                });
+          m_thread_data.cv.wait(
+              task_lock,
+              [this, &token]()
+              {
+                return (!m_thread_data.task.is_done) ||
+                       DEBUG_Camera.is_on || // if the camera is set to on, we
+                                             // have to start the camera
+                       token.stop_requested();
+              });
 
           // if stop is requested, we quit
           if (token.stop_requested())
             return;
 
-          std::unique_ptr<SortTask> task(std::move(m_thread_data.task));
-          lock.unlock();
+          if (DEBUG_Camera.is_on)
+          {
+            // DONT FORGET TO UNLOCK
+            task_lock.unlock();
+            CameraLoop(token);
+          }
+          else
+          {
+            auto task = m_thread_data.task;
+            // mark the task as done, so the main thread can already queue a
+            // next one
+            m_thread_data.task.is_done = true;
+            task_lock.unlock();
 
-          BaseImageSorter sorter(*task); // yes yes, that's illegal... TODO: fix
-          sorter.RunTask(m_reverse_sorting);
+            // COPY the image
+            //
+            // For now, we assume that locking of the original image is not
+            // needed, as loading an image is really slow (user has to open
+            // filepicker)
+            ImageData sort_copy = m_original_image;
 
-          lock.lock();
-          m_thread_data.result_image = std::move(task->image);
-          m_thread_data.state = State::DONE;
-          lock.unlock();
+            // now lock the image AND the original image
+
+            BaseImageSorter sorter(task);
+            sorter.RunTask(sort_copy, m_reverse_sorting);
+
+            // now, we lock to replace the result image
+            {
+              std::lock_guard image_lock(m_thread_data.image_mutex);
+              m_sorted_image = std::move(sort_copy);
+            }
+
+            m_thread_data.state = State::DONE;
+          }
         }
       });
+}
+
+void Gui::CameraLoop(std::stop_token token)
+{
+  // setup camera
+  SDL_CameraID *devices;
+  int devcount = 0;
+  devices = SDL_GetCameras(&devcount);
+  if (devices == nullptr)
+  {
+    SDL_Log("Couldn't enumerate camera devices: %s", SDL_GetError());
+  }
+  else if (devcount == 0)
+  {
+    SDL_Log("Couldn't find any camera devices! Please connect a camera and"
+            "try again.");
+    SDL_free(devices);
+  }
+  else
+  {
+    SDL_CameraSpec spec = {.format = SDL_PIXELFORMAT_RGB24};
+    DEBUG_Camera.cam = SDL_OpenCamera(devices[0], &spec);
+    SDL_free(devices);
+
+    if (DEBUG_Camera.cam == nullptr)
+    {
+      sui::Logger::Error("Unable to open camera: {}", SDL_GetError());
+    }
+    else
+    {
+      sui::Logger::Debug("Camera '{}' started successfully!\n",
+                         SDL_GetCameraName(SDL_GetCameraID(DEBUG_Camera.cam)));
+    }
+    // TODO: camera allowed event probably should be handled!
+  }
+
+  while (DEBUG_Camera.is_on && !token.stop_requested())
+  {
+    Uint64 timestamp = 0;
+    SDL_Surface *frame = SDL_AcquireCameraFrame(DEBUG_Camera.cam, &timestamp);
+    if (frame)
+    {
+      ImageData image = ImageData::copyFromSurface(frame);
+      SDL_ReleaseCameraFrame(DEBUG_Camera.cam, frame);
+
+      // now, onto sorting
+
+      // first, we aquire the task to sort by
+      // std::unique_lock lock(m_thread_data.task_mutex);
+      SortTask task = {
+          .hue_values = {.min = m_slider_value.min, .max = m_slider_value.max},
+          .sort_direction = m_sort_direction};
+      // lock.unlock();
+
+      // then, we do the sorting itself
+      BaseImageSorter sorter(task);
+      sorter.RunTask(image, m_reverse_sorting);
+
+      // finally, we move the image to the main thread
+      std::lock_guard image_lock(m_thread_data.image_mutex);
+      m_sorted_image = std::move(image);
+      m_thread_data.state = State::DONE;
+    }
+    SDL_Delay(20);
+  }
+
+  SDL_CloseCamera(DEBUG_Camera.cam);
+  DEBUG_Camera.cam = nullptr;
 }
 
 Gui::~Gui()
@@ -350,28 +414,30 @@ Gui::~Gui()
 void Gui::Update()
 {
   // DEBUG: camera stuff
-  {
-    Uint64 timestamp = 0;
-    SDL_Surface *frame = SDL_AcquireCameraFrame(DEBUG_Camera.cam, &timestamp);
-    if (frame)
-    {
-      m_original_image = ImageData::copyFromSurface(frame);
-      SDL_ReleaseCameraFrame(DEBUG_Camera.cam, frame);
-
-      ThreadedSort();
-    }
-  }
+  // {
+  //   Uint64 timestamp = 0;
+  //   SDL_Surface *frame = SDL_AcquireCameraFrame(DEBUG_Camera.cam,
+  //   &timestamp); if (frame)
+  //   {
+  //     m_original_image = ImageData::copyFromSurface(frame);
+  //     SDL_ReleaseCameraFrame(DEBUG_Camera.cam, frame);
+  //
+  //     ThreadedSort();
+  //   }
+  // }
 
   // if sorting is done, get the thread's result
   if (m_thread_data.state == State::DONE)
   {
+    std::unique_lock lock(m_thread_data.image_mutex, std::defer_lock);
+
+    // we only try to lock here, if it didn't work, try again next iteration
+    if (lock.try_lock())
     {
-      std::lock_guard lock(m_thread_data.mutex);
       m_thread_data.state = State::IDLE;
-      m_sorted_image = std::move(m_thread_data.result_image);
+      m_texturerect->setTexture(m_renderer, m_sorted_image.toSurface(),
+                                SDL_SCALEMODE_NEAREST, true);
     }
-    m_texturerect->setTexture(m_renderer, m_sorted_image.toSurface(),
-                              SDL_SCALEMODE_NEAREST, true);
   }
 
   SDL_Event event;
@@ -426,12 +492,13 @@ void Gui::RunSort()
   }
 
   SortTask task{
-      .image = m_sorted_image,
-      .hue_values = {.min = m_slider_value.min, .max = m_slider_value.max}};
+      // .image = m_sorted_image,
+      .hue_values = {.min = m_slider_value.min, .max = m_slider_value.max},
+      .is_done = false};
 
   BaseImageSorter sorter(task);
   Timer t;
-  sorter.RunTask(m_reverse_sorting);
+  sorter.RunTask(m_sorted_image, m_reverse_sorting);
   auto msg = std::format("Sorting took {}", t.get());
   sui::Logger::Info("{}", msg);
   m_infoText->setText(msg);
@@ -448,12 +515,13 @@ void Gui::ThreadedSort()
   }
   // first, set new task using the mutex
   {
-    std::lock_guard lock(m_thread_data.mutex);
-    m_thread_data.task = std::make_unique<SortTask>(SortTask{
-        .image = m_original_image,
+    std::lock_guard lock(m_thread_data.task_mutex);
+    m_thread_data.task = SortTask{
+        // .image = m_original_image,
         .hue_values = {.min = m_slider_value.min, .max = m_slider_value.max},
         .sort_direction = m_sort_direction,
-    });
+        .is_done = false,
+    };
   }
 
   // now wake up thread

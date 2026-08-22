@@ -24,7 +24,8 @@ ImageData::ImageData(const ImageData &other)
 {
   if (!other.pixels)
   {
-    throw std::runtime_error("NOTHING T OCOPY");
+    int *i = NULL;
+    int b = *i;
   }
   std::size_t len =
       other.height * other.width * other.channels * sizeof(uint8_t);
