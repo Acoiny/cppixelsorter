@@ -95,4 +95,10 @@ private:
   std::shared_ptr<sui::ZoomableTextureRect> m_texturerect;
 
   std::jthread m_thread;
+
+  struct
+  {
+    SDL_Camera *cam = nullptr;
+    bool is_on = true;
+  } DEBUG_Camera;
 };

@@ -8,27 +8,23 @@
 #include <sys/types.h>
 #include <vector>
 
-BaseImageSorter::BaseImageSorter(const SortTask &task) : m_task(task) {}
+BaseImageSorter::BaseImageSorter(SortTask &task) : m_task(task) {}
 
-ImageData BaseImageSorter::RunTask(bool reverse)
+void BaseImageSorter::RunTask(bool reverse)
 {
-  ImageData newImage = m_task.image;
-
   switch (m_task.sort_direction)
   {
   case SORT_DIRECTION::UP_DOWN:
-    sort_vertical_ttb(newImage, m_task.hue_values.min, m_task.hue_values.max,
-                      reverse);
+    sort_vertical_ttb(m_task.image, m_task.hue_values.min,
+                      m_task.hue_values.max, reverse);
     break;
   case SORT_DIRECTION::LEFT_RIGHT:
-    sort_horizontal_ltr(newImage, m_task.hue_values.min, m_task.hue_values.max,
-                        reverse);
+    sort_horizontal_ltr(m_task.image, m_task.hue_values.min,
+                        m_task.hue_values.max, reverse);
     break;
   default:
     throw std::runtime_error("Unsupported sort option!");
   }
-
-  return newImage;
 }
 
 void BaseImageSorter::sort_vertical_ttb(ImageData &image, int min_hue,

@@ -29,7 +29,7 @@ enum class SORT_DIRECTION
 struct SortTask
 {
   // reference, to the image that will be sorted
-  ImageData &image;
+  ImageData image;
 
   struct
   {

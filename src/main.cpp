@@ -165,7 +165,7 @@ int main(int argc, char *argv[])
   Timer t = Timer();
 
   // img.sort_vertical_ttb(hue_value);
-  image = sorter.RunTask(reverse_direction);
+  sorter.RunTask(reverse_direction);
 
   auto duration = t.get();
 
@@ -184,7 +184,7 @@ int main(int argc, char *argv[])
       outfile = "output" + file_ending;
     }
 
-    if (!image.write_to_file(outfile))
+    if (!task.image.write_to_file(outfile))
       throw std::runtime_error("Unable to save file!");
   }
   catch (std::runtime_error &e)
@@ -203,16 +203,23 @@ int gui_mode(const char *infile, const std::string &log_levels)
   sui::Logger::SetMode((sui::Logger::Mode)log_flags);
 
   // GUI
-  Gui gui(1200, 600, "Pixelsorter");
-
-  if (infile)
   {
-    gui.LoadImage(infile);
+    Gui gui(1200, 600, "Pixelsorter");
+
+    if (infile)
+    {
+      gui.LoadImage(infile);
+    }
+
+    while (!gui.ShouldClose())
+    {
+      gui.Update();
+    }
   }
 
-  while (!gui.ShouldClose())
-  {
-    gui.Update();
-  }
+  // important! because the Gui class is what it's, these cleanup functions
+  // have to be called after it has been destroyed!
+  TTF_Quit();
+  SDL_Quit();
   return 0;
 }

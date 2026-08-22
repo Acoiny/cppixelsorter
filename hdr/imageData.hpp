@@ -18,6 +18,8 @@ struct ImageData
   ImageData &operator=(const ImageData &other);
   ImageData &operator=(ImageData &&other);
 
+  static ImageData copyFromSurface(SDL_Surface *surface);
+
   /**
    * The ImageData doesn't own the data, when created
    * using this constructor

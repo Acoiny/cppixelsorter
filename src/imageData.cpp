@@ -1,5 +1,6 @@
 #include "imageData.hpp"
 
+#include <stdexcept>
 #include <sui/logger.hpp>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
@@ -21,6 +22,10 @@ ImageData::ImageData(const std::string &filepath, int requested_channels)
 
 ImageData::ImageData(const ImageData &other)
 {
+  if (!other.pixels)
+  {
+    throw std::runtime_error("NOTHING T OCOPY");
+  }
   std::size_t len =
       other.height * other.width * other.channels * sizeof(uint8_t);
   pixels = (uint8_t *)::malloc(len);
@@ -36,6 +41,26 @@ ImageData::ImageData(const ImageData &other)
   m_owns_data = true;
 
   // std::println("& COPY CONSTRUCTOR");
+}
+
+ImageData ImageData::copyFromSurface(SDL_Surface *surface)
+{
+  ImageData res;
+
+  std::size_t len = surface->h * surface->pitch * sizeof(uint8_t);
+  res.pixels = (uint8_t *)::malloc(len);
+
+  if (res.pixels == nullptr)
+    throw std::runtime_error("Unable to allocate memory for image!");
+
+  ::memcpy(res.pixels, surface->pixels, len);
+
+  res.width = surface->w;
+  res.height = surface->h;
+  res.channels = 3;
+  res.m_owns_data = true;
+
+  return res;
 }
 
 ImageData::ImageData(ImageData &&other)
@@ -118,7 +143,11 @@ void ImageData::free()
 {
   // only free, if the image data object owns the image
   if (m_owns_data && pixels)
+  {
     ::free(pixels);
+    pixels = nullptr;
+    m_owns_data = false;
+  }
 }
 
 bool ImageData::write_to_file(const std::string &filepath)

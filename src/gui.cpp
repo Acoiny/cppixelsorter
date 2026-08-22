@@ -1,6 +1,8 @@
 #include "gui.hpp"
 #include "Sorters/baseImageSorter.hpp"
 #include "filepicker.hpp"
+#include <SDL3/SDL_pixels.h>
+#include <cstdint>
 #include <sui/Colors.hpp>
 #include <sui/UiManager.hpp>
 #include <sui/basic/checkbox.hpp>
@@ -42,7 +44,7 @@ Gui::Gui(int width, int height, const std::string &title)
     throw std::runtime_error(
         std::format("Unable to set metadata: {}", SDL_GetError()));
 
-  if (!SDL_Init(SDL_INIT_VIDEO))
+  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_CAMERA))
   {
     Error("Unable to initialize SDL3");
   }
@@ -64,6 +66,39 @@ Gui::Gui(int width, int height, const std::string &title)
   m_isRunning = true;
 
   m_uiManager = std::make_unique<sui::UiManager>(m_renderer, "cppixelsorter");
+
+  // DEBUG camera
+  {
+    SDL_CameraID *devices;
+    int devcount = 0;
+    devices = SDL_GetCameras(&devcount);
+    if (devices == nullptr)
+    {
+      SDL_Log("Couldn't enumerate camera devices: %s", SDL_GetError());
+    }
+    else if (devcount == 0)
+    {
+      SDL_Log("Couldn't find any camera devices! Please connect a camera and "
+              "try again.");
+      SDL_free(devices);
+    }
+    else
+    {
+      SDL_CameraSpec spec = {.format = SDL_PIXELFORMAT_RGB24};
+      DEBUG_Camera.cam = SDL_OpenCamera(devices[0], &spec);
+      SDL_free(devices);
+
+      if (DEBUG_Camera.cam == nullptr)
+      {
+        sui::Logger::Error("Unable to open camera: {}", SDL_GetError());
+      }
+      else
+      {
+        sui::Logger::Debug("Camera started successfully!\n");
+      }
+      // TODO: camera allowed event probably should be handled!
+    }
+  }
 
   // setting up filepicker callback
   m_filepicker.onSelect = [this](const std::string &filename, bool saving)
@@ -137,6 +172,24 @@ Gui::Gui(int width, int height, const std::string &title)
 
       dropdown_hbox->addElement<sui::TextLabel>("reverse?");
     }
+
+    // camera controls
+    // TODO: make it pretty(er)
+    auto tb = vb->addElement<sui::TextLabel>("Camera on ");
+    tb->SetSize(sui::Sizemode_t::STRETCH, BUTTON_HEIGHT);
+    auto cb = vb->addElement<sui::CheckBox>();
+    cb->SetSize(BUTTON_HEIGHT, BUTTON_HEIGHT);
+    cb->onChange = [this, weak = std::weak_ptr(tb)](bool value)
+    {
+      DEBUG_Camera.is_on = value;
+      weak.lock()->setText(value ? "Camera on " : "Camera off");
+
+      // wake up thread, if needed
+      if (value)
+      {
+        m_thread_data.cv.notify_one();
+      }
+    };
 
     // hue-sliders
     {
@@ -271,10 +324,10 @@ Gui::Gui(int width, int height, const std::string &title)
           lock.unlock();
 
           BaseImageSorter sorter(*task); // yes yes, that's illegal... TODO: fix
-          ImageData result = sorter.RunTask(m_reverse_sorting);
+          sorter.RunTask(m_reverse_sorting);
 
           lock.lock();
-          m_thread_data.result_image = std::move(result);
+          m_thread_data.result_image = std::move(task->image);
           m_thread_data.state = State::DONE;
           lock.unlock();
         }
@@ -287,15 +340,25 @@ Gui::~Gui()
   // UnloadImage();
   m_uiManager.reset();
 
-  TTF_Quit();
-  SDL_Quit();
-
   m_thread.request_stop();
   m_thread_data.cv.notify_one();
 }
 
 void Gui::Update()
 {
+  // DEBUG: camera stuff
+  {
+    Uint64 timestamp = 0;
+    SDL_Surface *frame = SDL_AcquireCameraFrame(DEBUG_Camera.cam, &timestamp);
+    if (frame)
+    {
+      m_original_image = ImageData::copyFromSurface(frame);
+      SDL_ReleaseCameraFrame(DEBUG_Camera.cam, frame);
+
+      ThreadedSort();
+    }
+  }
+
   // if sorting is done, get the thread's result
   if (m_thread_data.state == State::DONE)
   {

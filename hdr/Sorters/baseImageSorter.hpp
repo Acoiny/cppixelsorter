@@ -12,12 +12,12 @@
 class BaseImageSorter
 {
 public:
-  BaseImageSorter(const SortTask &task);
+  BaseImageSorter(SortTask &task);
 
   // virtual void sort_vertical(int min_hue, int max_hue) = 0;
   //
   // virtual void write_to_file(const std::string &filename) = 0;
-  ImageData RunTask(bool reverse);
+  void RunTask(bool reverse);
 
   ~BaseImageSorter() = default;
 
@@ -48,5 +48,5 @@ protected: // methods
   }
 
 protected:
-  const SortTask &m_task;
+  SortTask &m_task;
 };
