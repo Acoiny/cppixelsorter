@@ -3,8 +3,12 @@
 #include "imageData.hpp"
 #include "sortTask.hpp"
 #include "stb_image.h"
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_video.h>
 #include <algorithm>
+#include <sui/config.hpp>
 #include <sui/cursorManager.hpp>
+#include <sui/init.hpp>
 #include <sui/logger.hpp>
 
 #include "gui.hpp"
@@ -202,9 +206,34 @@ int gui_mode(const char *infile, const std::string &log_levels)
   sui::Logger::SetMode((sui::Logger::Mode)log_flags);
 
   // GUI
+  SDL_Window *window = nullptr;
+  SDL_Renderer *renderer = nullptr;
   {
+    const std::string title = "cppixelsorter";
+    constexpr int width = 1200;
+    constexpr int height = 600;
+
+    if (!SDL_SetAppMetadata(title.c_str(), "0.0.1", "com.cpp.pixelsorter"))
+      sui::Logger::Fatal("Unable to set metadata: {}", SDL_GetError());
+
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_CAMERA))
+    {
+      sui::Logger::Fatal("Unable to initialize SDL3");
+    }
+    if (!TTF_Init())
+    {
+      sui::Logger::Fatal("Unable to initialize SDL3_ttf");
+    }
+    if (!SDL_CreateWindowAndRenderer(title.c_str(), width, height,
+                                     SDL_WINDOW_RESIZABLE, &window, &renderer))
+    {
+      sui::Logger::Fatal("Unable to create window!");
+    }
+
     sui::Logger::Debug("starting gui");
-    Gui gui(1200, 600, "Pixelsorter");
+
+    sui::Init(renderer, "cppixelsorter");
+    Gui gui(window, renderer, width, height);
 
     if (infile)
     {
@@ -216,6 +245,10 @@ int gui_mode(const char *infile, const std::string &log_levels)
       gui.Update();
     }
   }
+  sui::Destroy();
+
+  SDL_DestroyRenderer(renderer);
+  SDL_DestroyWindow(window);
 
   // important! because the Gui class is what it's, these cleanup functions
   // have to be called after it has been destroyed!

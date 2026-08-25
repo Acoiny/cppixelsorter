@@ -16,7 +16,7 @@
 class Gui
 {
 public:
-  Gui(int width, int height, const std::string &title);
+  Gui(SDL_Window *window, SDL_Renderer *renderer, int width, int height);
 
   ~Gui();
 

@@ -5,7 +5,6 @@
 #include <SDL3/SDL_pixels.h>
 #include <SDL3/SDL_render.h>
 #include <SDL3/SDL_video.h>
-#include <cstdint>
 #include <sui/Colors.hpp>
 #include <sui/UiManager.hpp>
 #include <sui/basic/checkbox.hpp>
@@ -36,31 +35,9 @@
 
 #include "embed_data.hpp"
 
-static void Error(const std::string &msg)
+Gui::Gui(SDL_Window *window, SDL_Renderer *renderer, int width, int height)
+    : m_window(window), m_renderer(renderer)
 {
-  sui::Logger::Fatal("Error: {} - {}", msg, SDL_GetError());
-}
-
-Gui::Gui(int width, int height, const std::string &title)
-{
-  if (!SDL_SetAppMetadata(title.c_str(), "0.0.1", "com.cpp.pixelsorter"))
-    throw std::runtime_error(
-        std::format("Unable to set metadata: {}", SDL_GetError()));
-
-  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_CAMERA))
-  {
-    Error("Unable to initialize SDL3");
-  }
-  if (!TTF_Init())
-  {
-    Error("Unable to initialize SDL3_ttf");
-  }
-  if (!SDL_CreateWindowAndRenderer(title.c_str(), width, height,
-                                   SDL_WINDOW_RESIZABLE, &m_window,
-                                   &m_renderer))
-  {
-    Error("Unable to create window!");
-  }
 
   // setting the window icon
   {
@@ -425,9 +402,6 @@ Gui::~Gui()
 
   // finally we destroy the ui manager
   m_uiManager.reset();
-
-  SDL_DestroyRenderer(m_renderer);
-  SDL_DestroyWindow(m_window);
 }
 
 void Gui::Update()

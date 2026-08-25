@@ -1,7 +1,5 @@
 #pragma once
 
-#include "imageData.hpp"
-
 /**
  * Specifies, what should be used to compare the pixels
  */
