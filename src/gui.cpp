@@ -3,6 +3,8 @@
 #include "filepicker.hpp"
 #include <SDL3/SDL_camera.h>
 #include <SDL3/SDL_pixels.h>
+#include <SDL3/SDL_render.h>
+#include <SDL3/SDL_video.h>
 #include <cstdint>
 #include <sui/Colors.hpp>
 #include <sui/UiManager.hpp>
@@ -53,8 +55,12 @@ Gui::Gui(int width, int height, const std::string &title)
   {
     Error("Unable to initialize SDL3_ttf");
   }
-  SDL_CreateWindowAndRenderer(title.c_str(), width, height,
-                              SDL_WINDOW_RESIZABLE, &m_window, &m_renderer);
+  if (!SDL_CreateWindowAndRenderer(title.c_str(), width, height,
+                                   SDL_WINDOW_RESIZABLE, &m_window,
+                                   &m_renderer))
+  {
+    Error("Unable to create window!");
+  }
 
   // setting the window icon
   {
@@ -405,10 +411,23 @@ Gui::~Gui()
 {
   // unload original image
   // UnloadImage();
-  m_uiManager.reset();
 
+  // IMPORTANT: all shared pointers have to be destroyed BEFORE the uimanager
+  // gets destroyed!
+  m_dropdown.reset();
+  m_texturerect.reset();
+  m_infoText.reset();
+
+  // then we wait for the thread to finish
   m_thread.request_stop();
   m_thread_data.cv.notify_one();
+  m_thread.join();
+
+  // finally we destroy the ui manager
+  m_uiManager.reset();
+
+  SDL_DestroyRenderer(m_renderer);
+  SDL_DestroyWindow(m_window);
 }
 
 void Gui::Update()

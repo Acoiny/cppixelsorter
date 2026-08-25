@@ -24,8 +24,9 @@ ImageData::ImageData(const ImageData &other)
 {
   if (!other.pixels)
   {
-    int *i = NULL;
-    int b = *i;
+    pixels = nullptr;
+    channels = width = height = 0;
+    return;
   }
   std::size_t len =
       other.height * other.width * other.channels * sizeof(uint8_t);
